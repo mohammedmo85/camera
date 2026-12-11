@@ -837,11 +837,11 @@
     <summary>بيانات المسؤولين والتواقيع</summary>
     <div class="off-grid" id="officialsBody"></div>
     <div class="off-actions"><button class="btn btn-ghost" type="button" onclick="resetOfficials()">استعادة الأسماء الافتراضية</button></div>
-    <p class="off-hint">تُحفظ الأسماء تلقائياً وتظهر في كل مرة، وتُكتب في ملف Word المُصدَّر: مسؤول المتابعة اليومية في صفحة كل غرفة، وبقية الأسماء في صفحة القلعة واستمارة حوادث المراقبة. خانة فارغة = لا يظهر اسم.</p>
+    <p class="off-hint">تُحفظ الأسماء تلقائياً وتظهر في كل مرة، وتُكتب في ملف Word المُصدَّر: مسؤول المتابعة اليومية في صفحة كل غرفة (عرفة، القلعة، المنظومات التابعة للواء شرطة الطاقة الأول)، وبقية الأسماء في صفحة القلعة واستمارة حوادث المراقبة. خانة فارغة = لا يظهر اسم.</p>
   </details>
 </div>
 <script>
-const OFFICIAL_ROOMS=[['arafa','عرفة'],['qalaa','القلعة']];
+const OFFICIAL_ROOMS=[['arafa','غرفة عرفة'],['qalaa','غرفة القلعة'],['taqa','المنظومات التابعة للواء شرطة الطاقة الأول']];
 // بطاقة واحدة مشتركة (بلا تكرار) للمسؤولين والتواقيع
 const SHARED_ROLES=[
   ['plan','مسؤول وحدة التخطيط والدعم الفني'],
@@ -855,7 +855,7 @@ const SHARED_ROLES=[
 ];
 // الأسماء السابقة المكتوبة في قالب Word تُعرض افتراضياً
 const SHARED_DEFAULTS={plan:'عبير طلال داود',internal:'اورهان زينل عبدالقادر',external:'قحطان عدنان خورشيد',branchCtl:'محمد اسعد حميد',wajba:'محمد محي الدين عمر',unit:'أورهان زينل عبدالقادر',branch:'محمد أسعد حميد'};
-const FOLLOWUP_DEFAULTS={arafa:'ايدن فؤاد سعيد',qalaa:''};
+const FOLLOWUP_DEFAULTS={arafa:'ايدن فؤاد سعيد',qalaa:'',taqa:''};
 const OFFICIALS_KEY='camera_officials_v2';
 function _readOfficials(){
   try{
@@ -874,7 +874,7 @@ function getOfficialsRaw(){
 // الصيغة التي يستعملها تصدير Word: لكل غرفة مسؤول المتابعة الخاص بها، والقلعة تحمل الأسماء المشتركة
 function getOfficials(){
   const r=getOfficialsRaw();
-  return { arafa:{followup:r.followup.arafa}, qalaa:Object.assign({}, r.shared, {followup:r.followup.qalaa}) };
+  return { arafa:{followup:r.followup.arafa}, qalaa:Object.assign({}, r.shared, {followup:r.followup.qalaa}), taqa:{followup:r.followup.taqa} };
 }
 function saveOfficials(){
   const o={shared:{}, followup:{}};
@@ -886,7 +886,7 @@ function renderOfficials(){
   const cur=getOfficialsRaw(), body=document.getElementById('officialsBody');
   const esc=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
   body.innerHTML=
-    OFFICIAL_ROOMS.map(([rk,rn])=>'<div class="off-card"><h4>غرفة '+rn+'</h4><label>مسؤول المتابعة اليومية<input data-followup="'+rk+'" value="'+esc(cur.followup[rk])+'" oninput="saveOfficials()"></label></div>').join('')+
+    OFFICIAL_ROOMS.map(([rk,rn])=>'<div class="off-card"><h4>'+rn+'</h4><label>مسؤول المتابعة اليومية<input data-followup="'+rk+'" value="'+esc(cur.followup[rk])+'" oninput="saveOfficials()"></label></div>').join('')+
     '<div class="off-card"><h4>بيانات المسؤولين والتواقيع</h4>'+
     SHARED_ROLES.map(([k,lbl])=>'<label>'+lbl+'<input data-shared="'+k+'" value="'+esc(cur.shared[k])+'" oninput="saveOfficials()"></label>').join('')+'</div>';
 }
@@ -2299,17 +2299,30 @@ async function exportDOCX(){
         // يُكتب العدد بعد الخط المائل الخاص بسطر «تعمل / لا تعمل» (لا في آخر الفقرة، لأن بعده «مسؤول المتابعة اليومية» في الفقرة نفسها)
         const ts=own(p), si=ts.findIndex(t=>t.textContent.includes('/'));
         if(si>=0){
-          const t=ts[si], txt=t.textContent, add=' '+val+' ';
-          t.textContent=/\/\s*$/.test(txt)?txt.replace(/\/\s*$/,'/'+add):txt.replace('/','/'+add);
-          t.setAttribute('xml:space','preserve');
-          const sp=ts.slice(si+1).find(x=>/^ {3,}$/.test(x.textContent)); // تعويض عرض العدد كي لا تنزاح خانة مسؤول المتابعة
-          if(sp) sp.textContent=sp.textContent.slice(Math.min(sp.textContent.length-1,add.length));
+          // خانة الخط المائل: إن كانت RTL (القلعة وشرطة الطاقة) تُكتب «/العدد» فتُقرأ: الخط المائل ثم العدد.
+          // وإن كانت LTR (صفحة عرفة: خانة الخط المائل تلي فراغات LTR وتقع بجوار «تعمل» بصرياً) تُكتب «العدد/» فيظهر الخط المائل
+          // قبل العدد في اتجاه القراءة أيضاً، ويبقى العدد بجوار «تعمل» لا في صف «مسؤول المتابعة اليومية».
+          const t=ts[si], txt=t.textContent;
+          const rp=[...t.parentNode.children].find(x=>x.localName==='rPr');
+          const isRtl=!!rp&&[...rp.children].some(x=>x.localName==='rtl');
+          const rep=isRtl ? '/'+val+' ' : val+'/';
+          const nt=/\/\s*$/.test(txt)?txt.replace(/\/\s*$/,rep):txt.replace('/',rep);
+          const grow=nt.length-txt.length;
+          t.textContent=nt; t.setAttribute('xml:space','preserve');
+          // تعويض عرض العدد من أقرب خانة فراغات كبيرة (قبل الخط المائل في عرفة، بعده في القلعة) كي لا تنزاح خانة مسؤول المتابعة
+          const sp=[...ts.slice(si+1),...ts.slice(0,si).reverse()].find(x=>/^ {3,}$/.test(x.textContent));
+          if(sp&&grow>0) sp.textContent=sp.textContent.slice(Math.min(sp.textContent.length-1,grow));
         }
+
         return;
       }
     }
     swap(p,/الثلاثاء\s*-\s*الاربعاء/,day);
     if(DATE.test(s)) swap(p,DATE, s.includes('لغاية')?to:from);
+    if(/التأريخ/.test(s)){ // استمارة الحوادث: فراغان بين الخط المائل والتاريخ كي لا يلتصق التاريخ بالخط المائل
+      const tt=own(p).find(t=>/التأريخ\s*\/\s*$/.test(t.textContent));
+      if(tt){ tt.textContent=tt.textContent.replace(/\/\s*$/,'/  '); tt.setAttribute('xml:space','preserve'); }
+    }
     if(DATE.test(s) && s.includes('لغاية')){ // دفع سطر «لغاية» بقدر حرفين (مسافتان إضافيتان في أول الفقرة)
       lagCount++; // الصفحة 3 (ثالث سطر «لغاية»): حرف إضافي واحد لتطابق بقية الصفحات
       const t0=own(p)[0]; if(t0){ t0.textContent=(lagCount===3?' ':'  ')+t0.textContent; t0.setAttribute('xml:space','preserve'); }
@@ -2405,6 +2418,35 @@ async function exportDOCX(){
       }
     });
   }
+  { // محاذاة «لغاية /» تحت «التاريخ /» مباشرة: سطر «لغاية» يُبنى بنفس بادئة سطر الترويسة (نسخ مطابقة بلون أبيض غير مرئي)
+    // فتقع حافة «لغاية» اليمنى عند حافة «التاريخ» تماماً أياً كان عرض الخط أو أسماء الأيام، والخط المائل بنفس موضع خط «التاريخ /».
+    const XMLNS='http://www.w3.org/XML/1998/namespace', SLASH_GAP=5, AFTER_GAP=8;
+    const AFTER_COLOR=['spacing','w','kern','position','sz','szCs','highlight','u','effect','bdr','shd','fitText','vertAlign','rtl','cs','em','lang'];
+    const mkWhite=r=>{
+      const c=r.cloneNode(true);
+      let rPr=c.getElementsByTagNameNS(W,'rPr')[0];
+      if(!rPr){ rPr=doc.createElementNS(W,'w:rPr'); c.insertBefore(rPr,c.firstChild); }
+      [...rPr.getElementsByTagNameNS(W,'color')].forEach(x=>rPr.removeChild(x));
+      const col=doc.createElementNS(W,'w:color'); col.setAttributeNS(W,'w:val','FFFFFF');
+      rPr.insertBefore(col,[...rPr.children].find(x=>AFTER_COLOR.includes(x.localName))||null);
+      return c;
+    };
+    const setTx=(r,v)=>{ const t=r.getElementsByTagNameNS(W,'t')[0]; t.textContent=v; t.setAttributeNS(XMLNS,'xml:space','preserve'); };
+    all(doc,'p').filter(q=>q.parentNode.localName==='body').forEach(lag=>{
+      if(!/^لغاية/.test(text(lag).trim())) return;
+      const hd=lag.previousElementSibling; if(!hd||hd.localName!=='p') return;
+      const hr=kids(hd,'r'), ti=hr.findIndex(r=>/التاري/.test(r.textContent));
+      const lr=kids(lag,'r');
+      if(ti<1||lr.length<4) return;
+      const label=lr[1], slash=lr[2], rest=lr.slice(3);
+      lr.forEach(r=>lag.removeChild(r));
+      hr.slice(0,ti).forEach(r=>lag.appendChild(mkWhite(r)));      // بادئة الترويسة حتى « //» (غير مرئية)
+      const sp=mkWhite(hr[ti]); setTx(sp,' '); lag.appendChild(sp); // الفراغ الذي يسبق «التاريخ»
+      lag.appendChild(label);
+      setTx(slash,' '.repeat(SLASH_GAP)+'/'+' '.repeat(AFTER_GAP)); lag.appendChild(slash);
+      rest.forEach(r=>lag.appendChild(r));
+    });
+  }
   // ===== تثبيت الصفحات: كل قسم يبدأ بصفحة جديدة صريحة بدل الاعتماد على فقرات فارغة تدفعه =====
   // (الفقرات الفارغة قبل كل قسم كانت تُرحِّل المحتوى للصفحة التالية، وأي زيادة/نقصان كان يزحزح الأقسام)
   tables.forEach(tb=>{ // الجداول العائمة (tblpPr) تُربَط بالفقرة التي بعدها فتنفصل عن ترويستها وتُرحَّل لصفحة أخرى عند أي تغيير؛ نحوّلها إلى جداول عادية في التدفق، متوسطة الأفقي
@@ -2452,7 +2494,7 @@ async function exportDOCX(){
     [...bodyEl.children].forEach(n=>{
       const ct=n.localName==='p'?compact(text(n)):'';
       // بدايات الصفحات: ترويسات الأقسام + ترويسة استمارة الحوادث «(سري) الرقم /»
-      if(n.localName==='p' && (HEAD.test(text(n).trim()) || /^\(سري\)الرقم/.test(ct))){
+      if(n.localName==='p' && ((HEAD.test(text(n).trim()) && !/لغاية/.test(text(n))) || /^\(سري\)الرقم/.test(ct))){ // سطر «لغاية» يبدأ بنسخة من نص الترويسة (غير مرئية) فلا يُعدّ بداية صفحة
         if(firstHead){ firstHead=false; return; }
         // إن سبقت الترويسةَ فقرةُ «الرقم /» فهي جزء من الصفحة نفسها: فاصل الصفحة يُوضع قبلها لا بينها وبين الترويسة (وإلا بقيت في الصفحة السابقة)
         let anchorN=n; const pvN=n.previousElementSibling;
