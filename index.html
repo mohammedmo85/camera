@@ -82,15 +82,32 @@
     font-weight:700;
     cursor:pointer;
   }
+  /* أزرار الشريط: رموز فقط */
+  .btn.btn-ico{min-width:42px;padding-left:12px;padding-right:12px;font-size:18px;line-height:1.2;text-align:center;}
+  /* قائمة التصدير الموحّدة */
+  .exp-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px;}
+  .exp-overlay.show{display:flex;}
+  .exp-modal{background:#fff;border-radius:14px;width:100%;max-width:380px;padding:14px;box-shadow:0 10px 40px rgba(0,0,0,.3);direction:rtl;font-family:'Cairo',sans-serif;}
+  .exp-title{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:18px;margin-bottom:8px;color:var(--accent);}
+  .exp-x{border:0;background:transparent;font-size:18px;cursor:pointer;color:#555;}
+  .exp-item{display:flex;align-items:center;gap:12px;width:100%;text-align:right;background:#fff;border:1px solid var(--accent-soft,#e5c9c9);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer;font-family:inherit;}
+  .exp-item:hover{background:var(--accent-soft,#f6e9e9);}
+  .exp-item b{display:block;font-size:15px;color:#222;}
+  .exp-item small{display:block;font-size:12px;color:#777;margin-top:2px;}
+  .exp-ic{font-size:22px;}
   .btn-primary{background:var(--accent);color:#fff;}
   .btn-primary:hover{background:#611818;}
   .btn-ghost{background:#fff;color:var(--accent);border:1px solid var(--accent);}
   .btn-ghost:hover{background:var(--accent-soft);}
 
   .room-toggle{
-    display:flex;
-    flex-wrap:wrap;
-    background:#fff;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:1px;
+    flex:1 1 100%;
+    width:100%;
+    box-sizing:border-box;
+    background:var(--accent);
     border:1px solid var(--accent);
     border-radius:6px;
     overflow:hidden;
@@ -106,10 +123,14 @@
     font-weight:700;
     cursor:pointer;
     transition:background .12s ease,color .12s ease;
-    flex:1 1 auto;
-    white-space:nowrap;
+    white-space:normal;
+    line-height:1.5;
   }
-  .room-btn + .room-btn{border-right:1px solid var(--accent);}
+  /* الصف الأول: جميع الكاميرات — الصف الثاني: عرفة + القلعة — الصف الثالث: المنظومات التابعة للواء شرطة الطاقة */
+  .room-btn[data-room="all"]{order:1;grid-column:1 / -1;}
+  .room-btn[data-room="arafa"]{order:2;}
+  .room-btn[data-room="qalaa"]{order:3;}
+  .room-btn[data-room="taqa"]{order:4;grid-column:1 / -1;}
   .room-btn:hover{background:var(--accent-soft);}
   .room-btn.active{background:var(--accent);color:#fff;}
 
@@ -704,17 +725,25 @@
     <button type="button" class="sub-btn" data-sub="karimiya" onclick="setQalaaSub('karimiya')">كريمية</button>
   </div>
   <div class="toolbar-btns">
-    <button class="btn btn-ghost" onclick="openHelp()">كيفية عمل التطبيق ⓘ</button>
-    <button class="btn btn-ghost" onclick="addRow()">إضافة موقع ＋</button>
-    <button class="btn btn-ghost" onclick="resetToDefault()">ضبط الافتراضي ↺</button>
-    <button class="btn btn-ghost" onclick="shareDataJSON()" title="مشاركة ملف البيانات مباشرة (واتساب وغيره) من قائمة المشاركة في الجهاز">مشاركة 📲</button>
-    <button class="btn btn-ghost" onclick="exportDataJSON()" title="حفظ نسخة دقيقة من كل الحقول كملف يمكن رفعه لاحقاً">تصدير بيانات ⬇️</button>
-    <button class="btn btn-ghost" onclick="openPasteImport()" title="لصق رسالة بيانات وصلت عبر واتساب لتعبئة الحقول">لصق بيانات 📋</button>
-    <button class="btn btn-ghost" onclick="triggerUpload()" title="رفع ملف بيانات (JSON) تم تصديره سابقاً لتعبئة كل الحقول تلقائياً">رفع الملف 📤</button>
+    <button class="btn btn-ghost btn-ico" onclick="openHelp()" title="كيفية عمل التطبيق" aria-label="كيفية عمل التطبيق">ⓘ</button>
+    <button class="btn btn-ghost btn-ico" onclick="addRow()" title="إضافة موقع" aria-label="إضافة موقع">＋</button>
+    <button class="btn btn-ghost btn-ico" onclick="resetToDefault()" title="ضبط الافتراضي" aria-label="ضبط الافتراضي">↺</button>
+    <button class="btn btn-ghost btn-ico" onclick="openPasteImport()" title="لصق بيانات: لصق رسالة بيانات وصلت عبر واتساب لتعبئة الحقول" aria-label="لصق بيانات">📋</button>
+    <button class="btn btn-ghost btn-ico" onclick="triggerUpload()" title="رفع الملف: ملف بيانات (JSON) تم تصديره سابقاً لتعبئة كل الحقول تلقائياً" aria-label="رفع الملف">📤</button>
     <input type="file" id="uploadFileInput" accept=".json,application/json" style="display:none" onchange="handleFileUpload(event)">
-    <button class="btn btn-ghost" onclick="goFullscreen()">ملء الشاشة ⛶</button>
-    <button class="btn btn-primary" onclick="exportPDF()">تصدير PDF ⬇</button>
-    <button class="btn btn-primary" onclick="exportDOCX()">تصدير Word ⬇</button>
+    <button class="btn btn-ghost btn-ico" onclick="goFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button>
+    <button class="btn btn-ghost btn-ico" onclick="shareDataJSON()" title="مشاركة: ملف البيانات مباشرة (واتساب وغيره) من قائمة المشاركة في الجهاز" aria-label="مشاركة">📲</button>
+    <button class="btn btn-primary btn-ico" onclick="openExportMenu()" title="تصدير" aria-label="تصدير">▾</button>
+  </div>
+</div>
+
+<div class="exp-overlay" id="expOverlay" onclick="if(event.target===this) closeExportMenu()">
+  <div class="exp-modal" role="dialog" aria-label="التصدير">
+    <div class="exp-title">التصدير <button type="button" class="exp-x" onclick="closeExportMenu()">✕</button></div>
+    <button type="button" class="exp-item" onclick="runExport('exportPDF')"><span class="exp-ic">📄</span><span><b>تصدير PDF</b><small>الجدول الكامل للمواقع المحدَّثة</small></span></button>
+    <button type="button" class="exp-item" onclick="runExport('exportDOCX')"><span class="exp-ic">📝</span><span><b>تصدير Word</b><small>ملف DOCX قابل للتعديل</small></span></button>
+    <button type="button" class="exp-item" onclick="runExport('exportJPG')"><span class="exp-ic">🖼</span><span><b>تصدير JPG</b><small>اسم الموقع + الحوادث + الملاحظات</small></span></button>
+    <button type="button" class="exp-item" onclick="runExport('exportDataJSON')"><span class="exp-ic">⬇️</span><span><b>تصدير بيانات</b><small>ملف JSON يمكن رفعه لاحقاً</small></span></button>
   </div>
 </div>
 
@@ -1631,7 +1660,7 @@ function applyRoomFilter(room){
 
 
 // استعادة الترتيب الأصلي مؤقتاً أثناء الحفظ والتصدير وإضافة الصفوف ثم إعادة ترتيب «تحميل كيوان»
-['exportDataJSON','shareDataJSON','exportPDF','exportDOCX','addRow','insertRowAtPosition'].forEach(n=>{
+['exportDataJSON','shareDataJSON','exportPDF','exportJPG','exportDOCX','addRow','insertRowAtPosition'].forEach(n=>{
   const f = window[n]; if(typeof f !== 'function') return;
   window[n] = function(...a){
     const had = !!_origOrder; if(had) restoreRowOrder();
@@ -2018,6 +2047,109 @@ setTimeout(fixInitialLayoutShift, 400);
 setTimeout(fixInitialLayoutShift, 900);
 if(document.fonts && document.fonts.ready){
   document.fonts.ready.then(fixInitialLayoutShift);
+}
+
+// ====== تصدير JPG: اسم الموقع + الحوادث + الملاحظات (للمواقع التي كُتب فيها حادث أو ملاحظة فقط) ======
+function openExportMenu(){ document.getElementById('expOverlay').classList.add('show'); }
+function closeExportMenu(){ document.getElementById('expOverlay').classList.remove('show'); }
+function runExport(name){
+  closeExportMenu();
+  setTimeout(()=>{ const f = window[name]; if(typeof f === 'function') f(); }, 50);
+}
+async function exportJPG(){
+  const rows = [...tbody.children].filter(tr => {
+    if(tr.style.display === 'none') return false;
+    const inc = (tr.querySelector('.f-inc')?.value || '').trim();
+    const nt  = (tr.querySelector('.f-notes')?.value || '').trim();
+    return inc.length > 0 || nt.length > 0;
+  });
+  if(rows.length === 0){
+    alert('لا توجد أي حوادث أو ملاحظات مكتوبة ضمن الغرفة المعروضة حاليًا، لذا لا يوجد ما يمكن تصديره كصورة JPG.');
+    return;
+  }
+
+  const val   = id => (document.getElementById(id)?.value || '').trim();
+  const toLat = t => String(t||'').replace(/[٠-٩۰-۹]/g, c => c.charCodeAt(0) & 15);
+  const esc   = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  const data = rows.map(tr => ({
+    site:  (tr.querySelector('.f-site')?.value || '').trim(),
+    inc:   (tr.querySelector('.f-inc')?.value || '').trim(),
+    notes: (tr.querySelector('.f-notes')?.value || '').trim()
+  }));
+  const hasInc   = data.some(d => d.inc);
+  const hasNotes = data.some(d => d.notes);
+
+  // عنوان الغرفة المعروضة (من الزر النشط) + البطاقة الفرعية إن وجدت
+  const roomTxt = (document.querySelector('.room-btn.active')?.textContent || '').trim();
+  const subTxt  = (currentSub && document.querySelector('.sub-btn.active')?.textContent || '').trim();
+  const roomLine = [roomTxt, subTxt && subTxt !== 'كل القلعة' ? subTxt : ''].filter(Boolean).join(' — ');
+
+  // سطر اليوم والتاريخ
+  const dFrom = toLat(val('dateFrom')), dTo = toLat(val('dateTo'));
+  const tFrom = toLat(val('timeFrom')), tTo = toLat(val('timeTo'));
+  let dateLine = '';
+  if(dFrom){
+    dateLine = `اليوم: ${val('dayName')} — من ${dFrom} (${tFrom})` + (dTo ? ` لغاية ${dTo} (${tTo})` : '');
+  }
+
+  const th = 'border:1.5px solid #1b2a41;background:#1b2a41;color:#fff;padding:10px 12px;font-weight:800;font-size:17px;text-align:center;';
+  const td = 'border:1.5px solid #1b2a41;padding:10px 14px;font-size:16px;line-height:1.9;vertical-align:top;white-space:pre-wrap;word-break:break-word;text-align:right;';
+
+  const bodyRows = data.map((d, i) => `
+    <tr>
+      <td style="${td}text-align:center;font-weight:700;width:48px;">${i+1}</td>
+      <td style="${td}font-weight:800;width:250px;">${esc(d.site)}</td>
+      ${hasInc   ? `<td style="${td}${d.inc ? 'background:#ffdcdc;color:#8a0000;font-weight:700;' : 'color:#999;text-align:center;'}">${d.inc ? esc(d.inc) : '—'}</td>` : ''}
+      ${hasNotes ? `<td style="${td}${d.notes ? '' : 'color:#999;text-align:center;'}">${d.notes ? esc(d.notes) : '—'}</td>` : ''}
+    </tr>`).join('');
+
+  const box = document.createElement('div');
+  box.style.cssText = "width:1100px;background:#fff;padding:28px 30px 24px;direction:rtl;font-family:'Cairo','Noto Naskh Arabic',Arial,sans-serif;color:#111;box-sizing:border-box;";
+  box.innerHTML = `
+    <div style="text-align:center;font-weight:800;font-size:20px;line-height:1.8;">${esc(val('orgTitle'))}</div>
+    <div style="text-align:center;font-weight:800;font-size:22px;line-height:1.8;color:#1b2a41;">${esc(val('subTitle'))}</div>
+    ${roomLine ? `<div style="text-align:center;font-weight:700;font-size:18px;line-height:1.9;color:#a11d1d;">${esc(roomLine)}</div>` : ''}
+    ${dateLine ? `<div style="text-align:center;font-weight:700;font-size:17px;line-height:1.9;margin-bottom:12px;">${esc(dateLine)}</div>` : '<div style="height:12px"></div>'}
+    <table style="width:100%;border-collapse:collapse;table-layout:auto;">
+      <thead><tr>
+        <th style="${th}width:48px;">ت</th>
+        <th style="${th}width:250px;">اسم الموقع</th>
+        ${hasInc   ? `<th style="${th}">الحوادث</th>` : ''}
+        ${hasNotes ? `<th style="${th}">الملاحظات</th>` : ''}
+      </tr></thead>
+      <tbody>${bodyRows}</tbody>
+    </table>`;
+
+  const area = document.getElementById('pdfArea');
+  area.innerHTML = '';
+  area.appendChild(box);
+
+  try{
+    if(document.fonts && document.fonts.ready){ try{ await document.fonts.ready; }catch(_){} }
+    await new Promise(r => setTimeout(r, 80));
+
+    // تحديد دقة آمنة كي لا تتجاوز الصورة الحد الأقصى المسموح للـ canvas في المتصفح
+    const h = box.scrollHeight;
+    const scale = Math.max(1, Math.min(2, 16000 / h));
+    const canvas = await html2canvas(box, {scale, backgroundColor:'#ffffff', useCORS:true});
+
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.92));
+    if(!blob){ alert('تعذّر إنشاء صورة JPG.'); return; }
+
+    const dateVal = (val('dateFrom') || new Date().toLocaleDateString('en-GB')).replace(/\//g,'-');
+    const fileName = `حوادث_وملاحظات_الكاميرات_${toLat(dateVal)}.jpg`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }catch(err){
+    console.error(err);
+    alert('حدث خطأ أثناء تصدير JPG.');
+  }finally{
+    area.innerHTML = '';
+  }
 }
 
 async function exportPDF(){
