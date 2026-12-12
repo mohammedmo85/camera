@@ -393,10 +393,10 @@
   }
   /* dynamic column widths: JS keeps these variables in sync with the
      longest word/number currently typed in each column */
-  table.entries th:nth-child(3),  table.entries td:nth-child(3){ width:var(--w-total,60px); }
-  table.entries th:nth-child(4),  table.entries td:nth-child(4){ width:var(--w-phone,130px); }
-  table.entries th:nth-child(6),  table.entries td:nth-child(6){ width:var(--w-down,70px); }
-  table.entries th:nth-child(9),  table.entries td:nth-child(9){ width:var(--w-staff,110px); }
+  table.entries th:nth-child(4),  table.entries td:nth-child(4){ width:var(--w-total,60px); }
+  table.entries th:nth-child(5),  table.entries td:nth-child(5){ width:var(--w-phone,130px); }
+  table.entries th:nth-child(7),  table.entries td:nth-child(7){ width:var(--w-down,70px); }
+  table.entries th:nth-child(10), table.entries td:nth-child(10){ width:var(--w-staff,110px); }
   table.entries td input:focus, table.entries td textarea:focus{
     outline:none;
     box-shadow:inset 0 0 0 1.5px var(--accent);
@@ -409,6 +409,26 @@
     letter-spacing:.5px;
     direction:ltr;
   }
+  table.entries td.parent-cell{
+    border:1px solid var(--line, #444);
+    vertical-align:middle;
+    font-weight:700;
+    min-width:170px;
+    width:200px;
+  }
+  table.entries td.parent-cell textarea{
+    font-weight:700;
+    text-align:center;
+    min-height:36px;
+    white-space:normal;
+    word-break:break-word;
+    overflow:hidden;
+    resize:none;
+  }
+  table.entries td.site-cell{min-width:230px;width:260px;}
+  table.entries td.site-cell textarea.f-site{display:none !important;}
+  table.entries td.site-cell textarea.f-child::placeholder{color:#222;opacity:1;}
+  table.entries tbody tr:nth-child(even) td.parent-cell{background:#fff;}
   .col-site{min-width:220px;}
   .col-total{min-width:60px;}
   .col-phone{min-width:130px;}
@@ -636,6 +656,13 @@
   .off-actions{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   .off-hint{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.6;}
   @media print{.officials{display:none !important;}}
+
+  /* بطاقات فرعية تتبع الغرفة المركزية القلعة */
+  .sub-toggle{display:none;flex-wrap:wrap;gap:8px;margin:0;width:100%;}
+  .sub-toggle.show{display:flex;}
+  .sub-btn{flex:1 1 auto;min-width:120px;padding:9px 12px;border:1px solid var(--accent);border-radius:10px;background:#fff;color:var(--accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer;}
+  .sub-btn:hover{background:var(--accent-soft);}
+  .sub-btn.active{background:var(--accent);color:#fff;}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
@@ -670,11 +697,19 @@
     <button type="button" class="room-btn" data-room="qalaa" onclick="applyRoomFilter('qalaa')">الغرفة المركزية القلعة</button>
     <button type="button" class="room-btn" data-room="taqa" onclick="applyRoomFilter('taqa')">المنظومات التابعة للواء شرطة الطاقة الأول</button>
   </div>
+  <div class="sub-toggle" id="subToggle">
+    <button type="button" class="sub-btn active" data-sub="" onclick="setQalaaSub('')">كل القلعة</button>
+    <button type="button" class="sub-btn" data-sub="kiwan" onclick="setQalaaSub('kiwan')">تحميل كيوان</button>
+    <button type="button" class="sub-btn" data-sub="invest2" onclick="setQalaaSub('invest2')">مخازن استثمارية 2</button>
+    <button type="button" class="sub-btn" data-sub="karimiya" onclick="setQalaaSub('karimiya')">كريمية</button>
+  </div>
   <div class="toolbar-btns">
     <button class="btn btn-ghost" onclick="openHelp()">كيفية عمل التطبيق ⓘ</button>
     <button class="btn btn-ghost" onclick="addRow()">إضافة موقع ＋</button>
     <button class="btn btn-ghost" onclick="resetToDefault()">ضبط الافتراضي ↺</button>
+    <button class="btn btn-ghost" onclick="shareDataJSON()" title="مشاركة ملف البيانات مباشرة (واتساب وغيره) من قائمة المشاركة في الجهاز">مشاركة 📲</button>
     <button class="btn btn-ghost" onclick="exportDataJSON()" title="حفظ نسخة دقيقة من كل الحقول كملف يمكن رفعه لاحقاً">تصدير بيانات ⬇️</button>
+    <button class="btn btn-ghost" onclick="openPasteImport()" title="لصق رسالة بيانات وصلت عبر واتساب لتعبئة الحقول">لصق بيانات 📋</button>
     <button class="btn btn-ghost" onclick="triggerUpload()" title="رفع ملف بيانات (JSON) تم تصديره سابقاً لتعبئة كل الحقول تلقائياً">رفع الملف 📤</button>
     <input type="file" id="uploadFileInput" accept=".json,application/json" style="display:none" onchange="handleFileUpload(event)">
     <button class="btn btn-ghost" onclick="goFullscreen()">ملء الشاشة ⛶</button>
@@ -763,17 +798,17 @@
   <table class="entries">
     <thead>
       <tr class="head-info-row org-row">
-        <td colspan="12">
+        <td colspan="13">
           <input id="orgTitle" value="قسم حماية المنشآت النفطية / شعبة مراقبة الحماية الإلكترونية">
         </td>
       </tr>
       <tr class="head-info-row">
-        <td colspan="12">
+        <td colspan="13">
           <input class="title2" id="subTitle" value="الموقف اليومي لكاميرات المراقبة في وحدة مراقبة المنشآت والمحطات الداخلية">
         </td>
       </tr>
       <tr class="head-info-row">
-        <td colspan="12">
+        <td colspan="13">
           <div class="hdr-wrap">
             <div class="hdr-day"><span>اليوم /</span><input id="dayName" value="الخميس – الجمعة" readonly></div>
             <table class="hdr-dates">
@@ -807,7 +842,7 @@
       </tr>
       <tr>
         <th class="row-num">ت</th>
-        <th class="col-site">مواقع الكاميرات</th>
+        <th class="col-site" colspan="2">مواقع الكاميرات</th>
         <th class="col-total">مجموع الكاميرات</th>
         <th class="col-phone">رقم الهاتف</th>
         <th class="col-time">وقت الاتصال</th>
@@ -845,7 +880,7 @@ const OFFICIAL_ROOMS=[['arafa','غرفة عرفة'],['qalaa','غرفة القل�
 // بطاقة واحدة مشتركة (بلا تكرار) للمسؤولين والتواقيع
 const SHARED_ROLES=[
   ['plan','مسؤول وحدة التخطيط والدعم الفني'],
-  ['internal','مسؤول وحدة المنشأت والمحطات الداخلية'],
+  ['internal','مسؤول وحدة المنشآت والمحطات الداخلية'],
   ['external','مسؤول وحدة المنشآت والمحطات الخارجية'],
   ['branchCtl','مسؤول شعبة مراقبة الحماية الالكترونية'],
   ['manager','مدير قسم حماية المنشآت النفطية'],
@@ -854,7 +889,7 @@ const SHARED_ROLES=[
   ['branch','مسؤول الشعبة']
 ];
 // الأسماء السابقة المكتوبة في قالب Word تُعرض افتراضياً
-const SHARED_DEFAULTS={plan:'عبير طلال داود',internal:'اورهان زينل عبدالقادر',external:'قحطان عدنان خورشيد',branchCtl:'محمد اسعد حميد',wajba:'محمد محي الدين عمر',unit:'أورهان زينل عبدالقادر',branch:'محمد أسعد حميد'};
+const SHARED_DEFAULTS={plan:'عبير طلال داود',internal:'اورهان زينل عبدالقادر',external:'قحطان عدنان خورشيد',branchCtl:'محمد اسعد حميد',manager:'رزكار نوري عبدالكريم',wajba:'محمد محي الدين عمر',unit:'أورهان زينل عبدالقادر',branch:'محمد أسعد حميد'};
 const FOLLOWUP_DEFAULTS={arafa:'ايدن فؤاد سعيد',qalaa:'',taqa:''};
 const OFFICIALS_KEY='camera_officials_v2';
 function _readOfficials(){
@@ -886,7 +921,8 @@ function renderOfficials(){
   const cur=getOfficialsRaw(), body=document.getElementById('officialsBody');
   const esc=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
   body.innerHTML=
-    OFFICIAL_ROOMS.map(([rk,rn])=>'<div class="off-card"><h4>'+rn+'</h4><label>مسؤول المتابعة اليومية<input data-followup="'+rk+'" value="'+esc(cur.followup[rk])+'" oninput="saveOfficials()"></label></div>').join('')+
+    OFFICIAL_ROOMS.map(([rk,rn])=>'<div class="off-card"><h4>'+rn+'</h4><label>مسؤول المتابعة اليومية<input data-followup="'+rk+'" value="'+esc(cur.followup[rk])+'" oninput="saveOfficials()"></label></div>'
+    ).join('')+
     '<div class="off-card"><h4>بيانات المسؤولين والتواقيع</h4>'+
     SHARED_ROLES.map(([k,lbl])=>'<label>'+lbl+'<input data-shared="'+k+'" value="'+esc(cur.shared[k])+'" oninput="saveOfficials()"></label>').join('')+'</div>';
 }
@@ -1005,6 +1041,57 @@ function syncFromPicker(pickerId, textId){
 let rowId = 0;
 const tbody = document.getElementById('tbody');
 let currentRoom = 'arafa';
+// بطاقات فرعية داخل الغرفة المركزية القلعة: تُصفّي صفوف القلعة بحسب اسم الموقع
+let currentSub = '';
+const KIWAN_SITES = [
+  'هيأة العمليات / محطة تحميل ك/1',
+  'هيأة الصحة و السلامة / قسم البيئة والمخلفات النفطية/قانصة ك1',
+  'هيأة العمليات / محطة تفريغ ك/1',
+  'قسم حماية المنشات النفطية المركزية / مراب كيوان',
+  'سيطرة ك/1 ( المدخل) منظومة / 1',
+  'سيطرة ك/1 ( المدخل) منظومة / 2',
+  'هيأة العمليات / محطة حقل خزانات ك/1'
+];
+const _normSite = v => String(v||'').replace(/\s+/g,' ').trim();
+const QALAA_SUB_MATCH = {
+  kiwan:    nm => KIWAN_SITES.map(_normSite).includes(_normSite(nm)),   // يشمل مواقع من خارج غرفة القلعة (سيطرة ك/1)
+  invest2:  nm => /الاستثمارية\s*\/?\s*2/.test(nm),
+  karimiya: nm => /الكريمية|الجمعية\s*التعاونية|سيطرة\s*بابا\s*السكنية/.test(nm)
+};
+function rowMatchesSub(tr){
+  if(!currentSub) return true;
+  const f = QALAA_SUB_MATCH[currentSub];
+  const nm = (tr.querySelector('.f-site')||{}).value || '';
+  return !!f && f(nm);
+}
+// ترتيب صفوف «تحميل كيوان» كما كُتب في القائمة (ترتيب مؤقت للعرض؛ يُستعاد الترتيب الأصلي قبل الحفظ والتصدير)
+let _origOrder = null;
+function restoreRowOrder(){
+  if(!_origOrder) return;
+  const set = new Set(_origOrder);
+  const extra = [...tbody.children].filter(tr => !set.has(tr));
+  [..._origOrder.filter(tr => tr.parentNode === tbody), ...extra].forEach(tr => tbody.appendChild(tr));
+  _origOrder = null;
+}
+// صفوف الجدول بترتيبها الأصلي دون تحريك DOM (الحفظ التلقائي أثناء الكتابة يجب ألا ينقل الصفوف وإلا فقد الحقل المفعّل تركيزه)
+function orderedRows(){
+  const rows = [...tbody.querySelectorAll('tr')];
+  if(!_origOrder) return rows;
+  const idx = new Map(_origOrder.map((tr,i)=>[tr,i]));
+  return rows.sort((x,y)=>(idx.has(x)?idx.get(x):1e9)-(idx.has(y)?idx.get(y):1e9));
+}
+function applyKiwanOrder(){
+  _origOrder = [...tbody.children];
+  const by = new Map();
+  _origOrder.forEach(tr => { const k=_normSite((tr.querySelector('.f-site')||{}).value); if(!by.has(k)) by.set(k,tr); });
+  const first = KIWAN_SITES.map(n => by.get(_normSite(n))).filter(Boolean);
+  const rest = _origOrder.filter(tr => !first.includes(tr));
+  [...first, ...rest].forEach(tr => tbody.appendChild(tr));
+}
+function setQalaaSub(sub){
+  currentSub = sub || '';
+  applyRoomFilter('qalaa');
+}
 
 function makeRow(data, beforeNode){
   data = data || {};
@@ -1014,7 +1101,8 @@ function makeRow(data, beforeNode){
   tr.dataset.room = data.room || (currentRoom === 'all' ? 'arafa' : currentRoom);
   tr.innerHTML = `
     <td class="row-num rowIndex"></td>
-    <td class="site-cell"><textarea class="f-site" placeholder="اسم الموقع" oninput="autosizeTextarea(this)">${data.site||''}</textarea></td>
+    <td class="parent-cell"><textarea class="f-parent" placeholder="الجهة" oninput="onParentInput(this)" onchange="regroupParents()"></textarea></td>
+    <td class="site-cell"><textarea class="f-site" tabindex="-1">${data.site||''}</textarea><textarea class="f-child" placeholder="/" oninput="onChildInput(this)"></textarea></td>
     <td><input class="f-total f-auto" type="number" min="0" value="${data.total??''}" oninput="recalcRow(this);autosizeField(this)"></td>
     <td><input class="f-phone f-auto" type="tel" inputmode="numeric" value="${data.phone||''}" placeholder="رقم الهاتف" oninput="autosizeField(this)"></td>
     <td><input class="f-calltime" type="time" value="${data.calltime||''}"></td>
@@ -1033,7 +1121,7 @@ function makeRow(data, beforeNode){
     </td>
     <td><input class="f-staff f-auto" value="${data.staff||''}" placeholder="الاسم" oninput="autosizeField(this)"></td>
     <td class="incidents-cell"><textarea class="f-inc" placeholder="لا يوجد حوادث يستحق الذكر" oninput="autosizeTextarea(this);markIncident(this)">${data.inc||''}</textarea></td>
-    <td class="notes-cell"><textarea class="f-notes" placeholder="جميع الكاميرات تعمل بصورة جيدة" oninput="autosizeTextarea(this)">${data.notes||''}</textarea></td>
+    <td class="notes-cell"><textarea class="f-notes" placeholder="جميع الكاميرات تعمل بصورة جيدة" oninput="onNotesInput(event,this)" onfocus="onNotesFocus(this)" onblur="onNotesBlur(this)">${data.notes||''}</textarea></td>
     <td class="del-cell"><button onclick="delRow(this)" title="حذف">✕</button></td>
   `;
   if(beforeNode){
@@ -1041,6 +1129,8 @@ function makeRow(data, beforeNode){
   }else{
     tbody.appendChild(tr);
   }
+  tr._parentTd = tr.querySelector('.parent-cell');
+  splitSite(tr);
   tr.querySelectorAll('.f-auto').forEach(autosizeField);
   tr.querySelectorAll('textarea').forEach(autosizeTextarea);
   markIncident(tr.querySelector('.f-inc'));
@@ -1097,9 +1187,80 @@ function markIncident(el){
   cell.classList.toggle('has-incident', el.value.trim().length > 0);
 }
 
+// ---- الملاحظات: كل ملاحظة تبدأ بعلامة «*» وعند كتابة «.» تبدأ ملاحظة جديدة في سطر جديد ----
+function onNotesFocus(el){
+  if(!el.value.trim()){ el.value = '* '; el.setSelectionRange(2,2); autosizeTextarea(el); }
+}
+function onNotesInput(ev, el){
+  let v = el.value;
+  const atEnd = el.selectionStart === v.length;
+  if(v.trim() && !/^\s*\*/.test(v)) v = '* ' + v.replace(/^\s+/,'');
+  if(ev && ev.inputType === 'insertText' && ev.data === '.' && atEnd && v.endsWith('.')) v += '\n* ';
+  if(v !== el.value){ el.value = v; el.setSelectionRange(v.length, v.length); }
+  autosizeTextarea(el);
+}
+function onNotesBlur(el){
+  // حذف الأسطر التي فيها «*» فقط حتى لا تُعدّ ملاحظة فارغة
+  const v = el.value.split('\n').filter(l => l.replace(/\*/g,'').trim() !== '').join('\n');
+  if(v !== el.value){ el.value = v; autosizeTextarea(el); scheduleSave(); }
+}
+
 function autosizeTextarea(el){
   el.style.height = 'auto';
   el.style.height = el.scrollHeight + 'px';
+}
+
+// ---- عمود المواقع بعمودين: الجهة الرئيسية (مدموجة) + الموقع الفرعي ----
+// القيمة الكاملة تبقى في .f-site (مخفي) بصيغة «الجهة / الموقع» فلا يتأثر الحفظ والتصدير
+function splitSite(tr){
+  const full = tr.querySelector('.f-site').value;
+  const k = full.indexOf(' / ');
+  tr._par = k >= 0 ? full.slice(0,k).trim() : full.trim();
+  tr.querySelector('.f-child').value = k >= 0 ? full.slice(k+3).trim() : '';
+  tr._parentTd.querySelector('.f-parent').value = tr._par;
+}
+function joinSite(tr){
+  const ch = tr.querySelector('.f-child').value.trim();
+  const par = (tr._par||'').trim();
+  tr.querySelector('.f-site').value = ch ? (par ? par + ' / ' + ch : ch) : par;
+}
+function onChildInput(el){
+  autosizeTextarea(el);
+  joinSite(el.closest('tr'));
+}
+function onParentInput(el){
+  autosizeTextarea(el);
+  const head = el.closest('tr');
+  const span = head._parentTd.rowSpan || 1;
+  const vis = [...tbody.children].filter(t => t.style.display !== 'none');
+  const i = vis.indexOf(head);
+  for(let j=i; j<i+span && j<vis.length; j++){
+    vis[j]._par = el.value;
+    joinSite(vis[j]);
+  }
+}
+// إعادة بناء الدمج: صفوف متتالية ظاهرة بنفس الجهة تشترك بخلية واحدة (rowspan)
+function regroupParents(){
+  let head = null;
+  [...tbody.children].forEach(tr=>{
+    const td = tr._parentTd; if(!td) return;
+    if(tr.style.display === 'none'){ return; }
+    const nameOf = x => (x._par||'').replace(/\s+/g,' ').trim();
+    if(head && nameOf(head) === nameOf(tr) && nameOf(tr) !== ''){
+      if(td.parentNode) td.remove();
+      head._parentTd.rowSpan++;
+    }else{
+      td.rowSpan = 1;
+      if(!td.parentNode) tr.insertBefore(td, tr.querySelector('.site-cell'));
+      td.querySelector('.f-parent').value = tr._par || '';
+      head = tr;
+    }
+  });
+  tbody.querySelectorAll('.f-parent').forEach(a=>{ if(a.offsetParent) autosizeTextarea(a); });
+}
+function refreshAllSites(){
+  [...tbody.children].forEach(tr=>{ if(tr._parentTd) splitSite(tr); });
+  regroupParents();
 }
 
 function reindex(){
@@ -1109,6 +1270,7 @@ function reindex(){
     i++;
     tr.querySelector('.rowIndex').textContent = i;
   });
+  regroupParents();
 }
 
 // تبديل عرض الجدول بين مواقع الغرفة المركزية عرفة والغرفة المركزية القلعة
@@ -1132,7 +1294,7 @@ const LOCAL_KEY = 'petro_camera_daily_report_v1';
 let saveTimer = null;
 
 function collectState(){
-  const rows = [...tbody.querySelectorAll('tr')].map(tr => ({
+  const rows = orderedRows().map(tr => ({
     site: tr.querySelector('.f-site').value,
     total: tr.querySelector('.f-total').value,
     phone: tr.querySelector('.f-phone').value,
@@ -1182,6 +1344,67 @@ function isRowExportable(tr){
 
 // ====== تصدير نسخة دقيقة (نص حقيقي) من حقول الصفوف المُحدَّثة فقط كملف JSON ======
 // (تمامًا كمعيار تصدير PDF: فقط الصفوف التي كُتب فيها حادث/ملاحظة أو فُعِّلت فيها العاكسة/حالتها)
+// مشاركة ملف البيانات (JSON) مباشرة عبر قائمة المشاركة في الجهاز (واتساب وغيره). إن لم يدعمها المتصفح يُحفظ الملف ويُرشد المستخدم.
+async function shareDataJSON(){
+  const exportableRows = [...tbody.querySelectorAll('tr')].filter(isRowExportable);
+  if(exportableRows.length === 0){
+    alert('لا توجد أي بيانات مكتوبة في خلايا "الحوادث" أو "الملاحظات"، ولا أي تفعيل لمربعات "العاكسة الكهربائية أو UPS" ضمن الغرفة المعروضة حاليًا، لذا لا يوجد ما يمكن مشاركته.');
+    return;
+  }
+  const nowHM = getCurrentTimeHM();
+  exportableRows.forEach(tr=>{ const c=tr.querySelector('.f-calltime'); if(c) c.value = nowHM; });
+  saveLocalState();
+  const rows = exportableRows.map(tr => ({
+    site: tr.querySelector('.f-site').value,
+    total: tr.querySelector('.f-total').value,
+    phone: tr.querySelector('.f-phone').value,
+    calltime: tr.querySelector('.f-calltime').value,
+    down: tr.querySelector('.f-down').value,
+    reflector: tr.querySelector('.f-reflector').checked,
+    reflectorStatus: tr.querySelector('.f-reflector-status').checked,
+    staff: tr.querySelector('.f-staff').value,
+    inc: tr.querySelector('.f-inc').value,
+    notes: tr.querySelector('.f-notes').value,
+    room: tr.dataset.room
+  }));
+  const state = {
+    orgTitle: document.getElementById('orgTitle').value,
+    dateFrom: document.getElementById('dateFrom').value,
+    dateTo: document.getElementById('dateTo').value,
+    room: currentRoom,
+    rows
+  };
+  const jsonStr = JSON.stringify(state, null, 2);
+  const dateVal = (document.getElementById('dateFrom').value || new Date().toLocaleDateString('en-GB')).replace(/\//g,'-');
+  const filename = `بيانات_الموقف_اليومي_${dateVal}.json`;
+  const title = 'بيانات الموقف اليومي لكاميرات المراقبة';
+  try{
+    if(navigator.share && typeof File === 'function'){
+      // بعض المتصفحات لا تقبل مشاركة JSON، فتُجرَّب أنواع بديلة بنفس الاسم والمحتوى
+      for(const type of ['application/json','text/plain']){
+        const file = new File([jsonStr], filename, {type});
+        if(navigator.canShare && !navigator.canShare({files:[file]})) continue;
+        await navigator.share({files:[file], title, text:title});
+        return;
+      }
+    }
+  }catch(e){
+    if(e && e.name === 'AbortError') return; // أغلق المستخدم نافذة المشاركة
+  }
+  // بديل (المتصفح لا يدعم مشاركة الملفات، كحال فتح الصفحة من ملف محلي في كروم): إرسال البيانات كنص إلى واتساب،
+  // والمستلم ينسخ الرسالة ويلصقها في البرنامج بزر «لصق بيانات»
+  const msg = 'بيانات الموقف اليومي لكاميرات المراقبة\n(انسخ هذه الرسالة كاملة، ثم في البرنامج اضغط «لصق بيانات 📋»)\n```' + JSON.stringify(state) + '```';
+  const url = 'https://wa.me/?text=' + encodeURIComponent(msg);
+  if(url.length <= 60000){
+    const w = window.open(url, '_blank');
+    if(!w) window.location.href = url;
+    return;
+  }
+  // البيانات كبيرة جداً لرسالة نصية: حفظ الملف ليُرسل يدوياً
+  exportDataJSON();
+  alert('حجم البيانات كبير على الإرسال كرسالة نصية. تم حفظ الملف على الجهاز؛ افتح واتساب وأرفقه من مجلد التنزيلات.');
+}
+
 function exportDataJSON(){
   const exportableRows = [...tbody.querySelectorAll('tr')].filter(isRowExportable);
 
@@ -1247,6 +1470,33 @@ function exportDataJSON(){
 }
 
 // فتح نافذة اختيار الملف عند الضغط على أيقونة "رفع الملف"
+// استيراد البيانات من رسالة نصية (واردة من زر «مشاركة» عبر واتساب): تُلصق الرسالة كاملة ويُستخرج منها كائن JSON
+function openPasteImport(){
+  if(document.getElementById('pasteImportOverlay')) return;
+  const ov=document.createElement('div');
+  ov.id='pasteImportOverlay';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px;';
+  ov.innerHTML='<div style="background:#fff;border-radius:12px;padding:14px;width:100%;max-width:520px;direction:rtl;font-family:inherit;">'+
+    '<div style="font-weight:700;margin-bottom:8px;">لصق بيانات واردة من واتساب</div>'+
+    '<textarea id="pasteImportText" style="width:100%;box-sizing:border-box;min-height:160px;font:inherit;padding:8px;border:1px solid #bbb;border-radius:8px;" placeholder="الصق هنا الرسالة كاملة"></textarea>'+
+    '<div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end;">'+
+    '<button type="button" class="btn btn-ghost" id="pasteImportCancel">إلغاء</button>'+
+    '<button type="button" class="btn" id="pasteImportOk">استيراد</button></div></div>';
+  document.body.appendChild(ov);
+  const ta=document.getElementById('pasteImportText');
+  const close=()=>ov.remove();
+  document.getElementById('pasteImportCancel').onclick=close;
+  document.getElementById('pasteImportOk').onclick=()=>{
+    const t=ta.value, a=t.indexOf('{'), b=t.lastIndexOf('}');
+    let parsed=null;
+    if(a>=0 && b>a){ try{ parsed=JSON.parse(t.slice(a,b+1)); }catch(e){ parsed=null; } }
+    if(!parsed){ alert('تعذّر العثور على بيانات صالحة في النص. الصق الرسالة كاملة كما وصلتك.'); return; }
+    close();
+    applyImportedState(parsed);
+  };
+  ta.focus();
+}
+
 function triggerUpload(){
   document.getElementById('uploadFileInput').click();
 }
@@ -1357,17 +1607,42 @@ function resetToDefault(){
 }
 
 function applyRoomFilter(room){
+  restoreRowOrder();
+  if(room !== 'qalaa') currentSub = '';
   currentRoom = room;
   tbody.querySelectorAll('tr').forEach(tr=>{
-    tr.style.display = (room === 'all' || tr.dataset.room === room) ? '' : 'none';
+    const inRoom = (room === 'all' || tr.dataset.room === room);
+    // عند اختيار بطاقة فرعية تُعرض المواقع المطابقة لها فقط (بما فيها مواقع من غرف أخرى مثل سيطرة ك/1 في «تحميل كيوان»)
+    tr.style.display = (currentSub && room === 'qalaa') ? (rowMatchesSub(tr) ? '' : 'none') : (inRoom ? '' : 'none');
   });
   document.querySelectorAll('.room-btn').forEach(btn=>{
     btn.classList.toggle('active', btn.dataset.room === room);
   });
+  if(currentSub === 'kiwan' && room === 'qalaa') applyKiwanOrder();
+  const st=document.getElementById('subToggle');
+  if(st){
+    st.classList.toggle('show', room === 'qalaa');
+    st.querySelectorAll('.sub-btn').forEach(b=>b.classList.toggle('active', (b.dataset.sub||'') === currentSub));
+  }
   reindex();
   recalcSummary();
   scheduleSave();
 }
+
+
+// استعادة الترتيب الأصلي مؤقتاً أثناء الحفظ والتصدير وإضافة الصفوف ثم إعادة ترتيب «تحميل كيوان»
+['exportDataJSON','shareDataJSON','exportPDF','exportDOCX','addRow','insertRowAtPosition'].forEach(n=>{
+  const f = window[n]; if(typeof f !== 'function') return;
+  window[n] = function(...a){
+    const had = !!_origOrder; if(had) restoreRowOrder();
+    const back = () => { if(had && currentSub === 'kiwan' && currentRoom === 'qalaa') applyKiwanOrder(); };
+    try{
+      const r = f.apply(this,a);
+      if(r && typeof r.then === 'function') return r.finally(back);
+      back(); return r;
+    }catch(e){ back(); throw e; }
+  };
+});
 
 // ====== نافذة اختيار موضع إضافة الموقع الجديد: في تسلسل محدد، أو في آخر القائمة ======
 let addRowMode = 'end';
@@ -1550,7 +1825,7 @@ const SITE_DATA = [
   {site:'الهياة الطبية / مستوصف كيوان', total:4, phone:'', room:'qalaa'},
   {site:'هيأة الصحة و السلامة / مقر الهيأة', total:15, phone:'', room:'qalaa'},
   {site:'هيأة الصحة و السلامة / قسم السلامة الصناعية و الاطفاء', total:'', phone:'', room:'qalaa'},
-  {site:'هيأة الصحة و السلامة / قسم البيئة والمخلفات النفطية/قانصة ك1', total:'', phone:'', room:'qalaa'},
+  {site:'هيأة الصحة و السلامة / قسم البيئة والمخلفات النفطية/قانصة ك1', total:3, phone:'', room:'qalaa'},
   {site:'هيأة الصحة و السلامة / قسم البيئة والمخلفات النفطية/قانصة باجوان', total:3, phone:'', room:'qalaa'},
   {site:'الهيأة الهندسية / مقر الهيأة', total:9, phone:'', room:'qalaa'},
   {site:'الهيأة الهندسية / شعبة صيانة المحطات الخارجية', total:1, phone:'', room:'qalaa'},
@@ -1677,6 +1952,19 @@ if(saved){
     saveLocalState();
     localStorage.setItem(SYNC3_KEY,'1');
   }
+
+  // مزامنة مرة واحدة: عدد كاميرات «قانصة ك1» = 3 للأجهزة التي فيها بيانات محفوظة وخانته فارغة
+  const SYNC4_KEY = LOCAL_KEY + '_qanesa_total_v4';
+  if(!localStorage.getItem(SYNC4_KEY)){
+    [...tbody.children].forEach(tr=>{
+      const nm=(tr.querySelector('.f-site')?.value||'').replace(/\s+/g,' ').trim();
+      if(nm==='هيأة الصحة و السلامة / قسم البيئة والمخلفات النفطية/قانصة ك1'){
+        const t=tr.querySelector('.f-total'); if(t && !String(t.value).trim()) t.value='3';
+      }
+    });
+    recalcSummary(); saveLocalState();
+    localStorage.setItem(SYNC4_KEY,'1');
+  }
 }else{
   // لا توجد تعديلات محفوظة على هذا الجهاز -> نعرض البيانات الأصلية كما هي، مع تاريخ اليوم الحالي ودوام 24 ساعة تلقائيًا
   SITE_DATA.forEach(d => makeRow({site:d.site, total:d.total, phone:d.phone, calltime:'', down:0, reflector:false, reflectorStatus:false, staff:'', inc:'', notes:'', room:d.room}));
@@ -1689,6 +1977,9 @@ if(saved){
   updateDayName();
   applyRoomFilter('all');
 }
+
+refreshAllSites();
+requestAnimationFrame(()=>tbody.querySelectorAll('.f-child').forEach(autosizeTextarea));
 
 // حفظ تلقائي لأي تعديل يقوم به المستخدم على هذا الجهاز فقط (اسم موقع، هاتف، ملاحظات...الخ)
 tbody.addEventListener('input', scheduleSave);
@@ -2240,7 +2531,33 @@ async function exportDOCX(){
     }
     e.setAttributeNS(W,'w:val',String(h)); e.setAttributeNS(W,'w:hRule','exact');
   };
-  const overflowSites=[];
+  const overflowSites=[]; let grew=false; const raqmSet=new Set();
+  const setAtLeast=(tr,h)=>{
+    let pr=kids(tr,'trPr')[0];
+    if(!pr){ pr=doc.createElementNS(W,'w:trPr'); const ex=kids(tr,'tblPrEx')[0]; tr.insertBefore(pr, ex?ex.nextSibling:tr.firstChild); }
+    let e=kids(pr,'trHeight')[0];
+    if(!e){
+      e=doc.createElementNS(W,'w:trHeight');
+      const ref=['tblHeader','tblCellSpacing','jc','hidden'].map(n=>kids(pr,n)[0]).find(Boolean)||null;
+      pr.insertBefore(e,ref);
+    }
+    e.setAttributeNS(W,'w:val',String(Math.max(h,rowH(tr)))); e.setAttributeNS(W,'w:hRule','atLeast');
+  };
+  const compactCell=tc=>{ // هوامش جانبية صغيرة + بلا تباعد قبل/بعد الفقرات + إلغاء الإزاحات
+    let pr=kids(tc,'tcPr')[0];
+    if(!pr){ pr=doc.createElementNS(W,'w:tcPr'); tc.insertBefore(pr,tc.firstChild); }
+    let m=kids(pr,'tcMar')[0]; if(m) pr.removeChild(m);
+    m=doc.createElementNS(W,'w:tcMar');
+    ['top','left','bottom','right'].forEach(n=>{ const x=doc.createElementNS(W,'w:'+n); x.setAttributeNS(W,'w:w',n==='left'||n==='right'?'20':'0'); x.setAttributeNS(W,'w:type','dxa'); m.appendChild(x); });
+    const after=['tcFitText','vAlign','hideMark','cellIns','cellDel','cellMerge','tcPrChange'].map(n=>kids(pr,n)[0]).find(Boolean)||null;
+    pr.insertBefore(m,after);
+    kids(tc,'p').forEach(p=>{
+      let pp=kids(p,'pPr')[0]; if(!pp){ pp=doc.createElementNS(W,'w:pPr'); p.insertBefore(pp,p.firstChild); }
+      let sp=kids(pp,'spacing')[0];
+      if(!sp){ sp=doc.createElementNS(W,'w:spacing'); const ref=['ind','contextualSpacing','mirrorIndents','suppressOverlap','jc','textDirection','textAlignment','textboxTightWrap','outlineLvl','divId','cnfStyle','rPr','sectPr','pPrChange'].map(n=>kids(pp,n)[0]).find(Boolean)||null; pp.insertBefore(sp,ref); }
+      sp.setAttributeNS(W,'w:before','0'); sp.setAttributeNS(W,'w:after','0'); sp.setAttributeNS(W,'w:line','240'); sp.setAttributeNS(W,'w:lineRule','auto');
+    });
+  };
   const fit=(tc,tr,before,site,val)=>{
     // نقيس القيمة المُدخَلة نفسها (فيها \n الحقيقية)؛ text(tc) يدمج الأسطر بلا فواصل فيُحسب النص متعدد الأسطر سطراً واحداً
     const txt=(val===undefined)?text(tc):String(val); if(!txt.trim()) return;
@@ -2249,7 +2566,15 @@ async function exportDOCX(){
     let sz=sz0;
     while(sz>MIN_SZ && needH(txt,sz,w)>budget) sz--;
     if(sz!==sz0) setSize(tc,sz);
-    if(needH(txt,sz,w)>budget){ setExact(tr,budget); if(!overflowSites.includes(site)) overflowSites.push(site); }
+    if(needH(txt,sz,w)>budget){
+      // لا قصّ أبداً: نضغط الخلية (هوامش جانبية وتباعد أسطر) ثم نعيد التصغير، وإن لم يكفِ يتمدد الصف بقدر النص كي يظهر كله
+      compactCell(tc);
+      const w2=w+160;
+      while(sz>MIN_SZ && needH(txt,sz,w2)>budget) sz--;
+      if(sz!==sz0) setSize(tc,sz);
+      const need=needH(txt,sz,w2);
+      if(need>budget){ setAtLeast(tr,need); grew=true; if(!overflowSites.includes(site)) overflowSites.push(site); }
+    }
   };
   const pool=[...tbody.children].map(tr=>{
     const v=c=>(tr.querySelector(c)||{}).value||'';
@@ -2317,6 +2642,10 @@ async function exportDOCX(){
         return;
       }
     }
+    { // نصوص الملاحظات والحوادث داخل خلايا الجداول تُنقل كما كُتبت: لا تُستبدل التواريخ داخلها بتاريخ الترويسة (خلايا التاريخ وحدها تُستبدل)
+      let cn=p.parentNode; while(cn&&cn.localName!=='tc'&&cn.localName!=='body') cn=cn.parentNode;
+      if(cn&&cn.localName==='tc'&&!/^[\d\s\/\-\.]+$/.test(s.trim())) return;
+    }
     swap(p,/الثلاثاء\s*-\s*الاربعاء/,day);
     if(DATE.test(s)) swap(p,DATE, s.includes('لغاية')?to:from);
     if(/التأريخ/.test(s)){ // استمارة الحوادث: فراغان بين الخط المائل والتاريخ كي لا يلتصق التاريخ بالخط المائل
@@ -2354,6 +2683,26 @@ async function exportDOCX(){
         const t=doc.createElementNS(W,'w:t'); t.textContent=txt; t.setAttributeNS(XMLNS,'xml:space','preserve'); r.appendChild(t);
         return r;
       };
+      // الصفحة التي يسبق فيها «الرقم /» سطرَ الترويسة (صفحة 5): تُحاذى حافة «الرقم» اليمنى مع حافة «التاريخ» اليمنى تماماً
+      // ببناء بادئة الترويسة نفسها بنص أبيض غير مرئي (كما في سطر «لغاية»)، فلا تتأثر بعرض الخط أو طول اسم الغرفة/اليوم.
+      const hd=q.nextElementSibling, hr=(hd&&hd.localName==='p')?kids(hd,'r'):[], ti=hr.findIndex(r=>/التاري/.test(r.textContent));
+      if(hd && ti>=1 && /^قسم\s*حماية\s*المنش/.test(text(hd).trim())){
+        raqmSet.add(q);
+        const ind0=kids(pPr,'ind')[0]; if(ind0) pPr.removeChild(ind0);
+        const mkW=r=>{
+          const c=r.cloneNode(true);
+          let rp=c.getElementsByTagNameNS(W,'rPr')[0];
+          if(!rp){ rp=doc.createElementNS(W,'w:rPr'); c.insertBefore(rp,c.firstChild); }
+          [...rp.getElementsByTagNameNS(W,'color')].forEach(x=>rp.removeChild(x));
+          const col=doc.createElementNS(W,'w:color'); col.setAttributeNS(W,'w:val','FFFFFF');
+          const AFT=['spacing','w','kern','position','sz','szCs','highlight','u','effect','bdr','shd','fitText','vertAlign','rtl','cs','em','lang'];
+          rp.insertBefore(col,[...rp.children].find(x=>AFT.includes(x.localName))||null);
+          return c;
+        };
+        hr.slice(0,ti).forEach(r=>q.appendChild(mkW(r)));
+        const sp0=mkW(hr[ti]), t0=sp0.getElementsByTagNameNS(W,'t')[0];
+        if(t0){ t0.textContent=' '; t0.setAttributeNS(XMLNS,'xml:space','preserve'); q.appendChild(sp0); }
+      }
       q.appendChild(mk('الرقم'));
       q.appendChild(mk(' '.repeat(RAQM_GAP)+'/'));
     });
@@ -2494,26 +2843,26 @@ async function exportDOCX(){
     [...bodyEl.children].forEach(n=>{
       const ct=n.localName==='p'?compact(text(n)):'';
       // بدايات الصفحات: ترويسات الأقسام + ترويسة استمارة الحوادث «(سري) الرقم /»
-      if(n.localName==='p' && ((HEAD.test(text(n).trim()) && !/لغاية/.test(text(n))) || /^\(سري\)الرقم/.test(ct))){ // سطر «لغاية» يبدأ بنسخة من نص الترويسة (غير مرئية) فلا يُعدّ بداية صفحة
+      if(n.localName==='p' && !raqmSet.has(n) && ((HEAD.test(text(n).trim()) && !/لغاية/.test(text(n))) || /^\(سري\)الرقم/.test(ct))){ // سطر «لغاية» يبدأ بنسخة من نص الترويسة (غير مرئية) فلا يُعدّ بداية صفحة
         if(firstHead){ firstHead=false; return; }
         // إن سبقت الترويسةَ فقرةُ «الرقم /» فهي جزء من الصفحة نفسها: فاصل الصفحة يُوضع قبلها لا بينها وبين الترويسة (وإلا بقيت في الصفحة السابقة)
         let anchorN=n; const pvN=n.previousElementSibling;
-        if(pvN && pvN.localName==='p' && compact(text(pvN))==='الرقم/') anchorN=pvN;
+        if(pvN && pvN.localName==='p' && (raqmSet.has(pvN)||compact(text(pvN))==='الرقم/')) anchorN=pvN;
         dropEmptiesBefore(anchorN);
         // الصفحات 2..الأخيرة: تنزيل المحتوى سطرين (فقرتان فارغتان؛ أولاهما تبدأ الصفحة)
-        const e1=mkEmpty(), e2=mkEmpty(); addPBB(e1);
+        const e1=mkEmpty(), e2=mkEmpty(); if(grew){ [e1,e2].forEach(e=>{ all(e,'sz').concat(all(e,'szCs')).forEach(x=>x.setAttributeNS(W,'w:val','4')); }); } addPBB(e1);
         bodyEl.insertBefore(e1,anchorN); bodyEl.insertBefore(e2,anchorN);
       }else if(n.localName==='p' && /^عبيرطلال/.test(ct)){
         // أربعة أسطر فارغة قبل التواقيع
         dropEmptiesBefore(n);
         const SIGN_GAP_LINES = 4;
-        for(let k=0;k<SIGN_GAP_LINES;k++) bodyEl.insertBefore(mkEmpty(),n);
-      }else if(n===tables[6] || (n.localName==='p' && ct==='الرقم/')){
+        for(let k=0;k<(grew?1:SIGN_GAP_LINES);k++) bodyEl.insertBefore(mkEmpty(),n);
+      }else if(n===tables[6] || (n.localName==='p' && (raqmSet.has(n)||ct==='الرقم/'))){
         dropEmptiesBefore(n); // لا فاصل صفحة هنا: الترويسة والجدول يبقيان معاً في صفحة واحدة
       }
     });
   }
-  if(overflowSites.length) alert('تنبيه: النص في المواقع التالية أطول من أن يتّسع في خليته حتى بأصغر خط (5pt)، فسيُقصّ ظاهرياً للحفاظ على ثبات الصفحات. اختصر النص:\n'+overflowSites.join('\n'));
+  if(overflowSites.length) alert('تنبيه: النص في المواقع التالية طويل جداً؛ صُغّر خطه وتمدد صفه لإظهاره كاملاً دون قصّ. يُفضّل اختصاره للحفاظ على ٧ صفحات:\n'+overflowSites.join('\n'));
   const inc=kids(tables[5],'tr')[1], ic=kids(inc,'tc'), d1=parseDMY(from);
   if(d1){ setCell(ic[0],ARABIC_DAYS[d1.getDay()]); setCell(ic[1],from); }
   if(incList.length){ // نقل ما كُتب في عمود «الحوادث» إلى خانة «الحوادث» في استمارة حوادث المراقبة (وإلا يبقى نص القالب)
@@ -2545,7 +2894,7 @@ async function exportDOCX(){
       let row=inc;
       if(k>0){ row=pristine.cloneNode(true); prev.parentNode.insertBefore(row,prev.nextSibling); }
       prev=row;
-      if(hr) setExact(row,hr);
+      if(hr) setAtLeast(row,hr);
       const c=kids(row,'tc')[3], b=text(c); if(setCell(c,v)) fit(c,row,b,'استمارة الحوادث',v);
     });
   }
